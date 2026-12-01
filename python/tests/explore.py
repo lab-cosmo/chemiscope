@@ -204,6 +204,15 @@ class TestExploreCore(unittest.TestCase):
             "'feature' output",
         )
 
+        featurizer = chemiscope.metatomic_featurizer(neighbors_model(["atom"]))
+        with self.assertRaises(ValueError) as cm:
+            featurizer(STRUCTURES, None)
+        self.assertEqual(
+            str(cm.exception),
+            "this model does not support per-structure features calculation for "
+            "'feature' output",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

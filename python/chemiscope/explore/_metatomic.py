@@ -210,9 +210,10 @@ class metatomic_featurizer:
 
         name, unit, sample_kinds = self.core_output
         sample_kind = "system" if environments is None else "atom"
-        if sample_kind == "atom" and "atom" not in sample_kinds:
+        if sample_kind not in sample_kinds:
+            per_sample = "per-structure" if environments is None else "per-atom"
             raise ValueError(
-                "this model does not support per-atom features calculation for "
+                f"this model does not support {per_sample} features calculation for "
                 f"'{name}' output"
             )
         output = metatomic.Quantity(name=name, unit=unit, sample_kind=sample_kind)
