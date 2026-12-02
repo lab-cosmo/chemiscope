@@ -85,12 +85,19 @@ import torch  # noqa: E402
 from metatensor.torch import Labels, TensorBlock, TensorMap  # noqa: E402
 from metatomic.torch import (  # noqa: E402
     AtomisticModel,
-    ModelCapabilities,
     ModelMetadata,
     ModelOutput,
     NeighborListOptions,
     System,
 )
+
+
+try:
+    # metatomic-torch built on metatomic-core keeps the capabilities of TorchScript
+    # models as LegacyModelCapabilities
+    from metatomic.torch import LegacyModelCapabilities as ModelCapabilities
+except ImportError:
+    from metatomic.torch import ModelCapabilities  # noqa: E402
 
 
 class FeatureModel(torch.nn.Module):
