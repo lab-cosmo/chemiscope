@@ -21,6 +21,8 @@ dependencies are required. You can install them with the following command:
 # Firstly, we import necessary packages and read structures from the dataset.
 
 import ase.io
+import metatomic
+import metatomic.torch
 
 import chemiscope
 
@@ -37,10 +39,11 @@ structures = ase.io.read("data/explore_c-gap-20u.xyz", ":")
 # ``featurizer`` function using :py:func:`chemiscope.metatomic_featurizer`.
 #
 # ``metatomic_featurizer`` takes an existing model as input. It can be either a
-# ``AtomisticModel`` instance or a path to a pre-trained model file (here
-# ``"model.pt"``)
+# ``metatomic.BaseModel`` instance or a path to a model file. Models exported with
+# ``metatomic.torch.AtomisticModel`` (here ``"model.pt"``) are used through
+# ``metatomic.torch.LegacyModel``.
 
-featurizer = chemiscope.metatomic_featurizer(model="model.pt")
+featurizer = chemiscope.metatomic_featurizer(metatomic.torch.LegacyModel("model.pt"))
 
 # %%
 #
@@ -297,7 +300,9 @@ mta_model = AtomisticModel(model.eval(), metadata, capabilities)
 # Once the model is fully defined, we can use it with
 # :py:func:`chemiscope.metatomic_featurizer`:
 
-featurizer = chemiscope.metatomic_featurizer(mta_model, check_consistency=True)
+featurizer = chemiscope.metatomic_featurizer(
+    metatomic.torch.LegacyModel(mta_model), check_consistency=True
+)
 chemiscope.explore(
     structures=structures,
     featurizer=featurizer,
@@ -324,7 +329,7 @@ mta_model.save("model-exported.pt")
 # For example, to use the ``"feature/cos_sin"`` variant:
 
 cos_sin_featurizer = chemiscope.metatomic_featurizer(
-    mta_model, variant="cos_sin", check_consistency=True
+    metatomic.torch.LegacyModel(mta_model), variant="cos_sin", check_consistency=True
 )
 
 chemiscope.explore(

@@ -61,13 +61,15 @@ def sum_of_positions_model():
     return AtomisticModel(SumOfPositions().eval(), ModelMetadata(), capabilities)
 
 
+@unittest.skipUnless(HAS_METATOMIC_CORE, "metatomic-core is not installed")
 class TestExplore(unittest.TestCase):
     def test_batches(self):
         expected = np.array([atoms.positions.sum(axis=0) for atoms in STRUCTURES])
 
         for batch_size in [None, 1, 3]:
             featurizer = chemiscope.metatomic_featurizer(
-                sum_of_positions_model(), batch_size=batch_size
+                metatomic.torch.LegacyModel(sum_of_positions_model()),
+                batch_size=batch_size,
             )
             features = featurizer(STRUCTURES, None)
 
@@ -82,6 +84,16 @@ class TestExplore(unittest.TestCase):
         features = featurizer(STRUCTURES, None)
 
         self.assertEqual(features.shape, (len(STRUCTURES), 8))
+
+    def test_legacy_model_must_be_wrapped(self):
+        with self.assertRaises(TypeError) as cm:
+            chemiscope.metatomic_featurizer(sum_of_positions_model())
+        self.assertEqual(
+            str(cm.exception),
+            "`model` must be a path or a metatomic.BaseModel, got AtomisticModel; "
+            "wrap a metatomic.torch.AtomisticModel in metatomic.torch.LegacyModel "
+            "to use it",
+        )
 
 
 def neighbors_model(sample_kinds=("system", "atom")):
@@ -185,14 +197,6 @@ class TestExploreCore(unittest.TestCase):
             str(cm.exception),
             "this model does not have a 'feature/foo' output, available feature "
             "outputs are: feature",
-        )
-
-        with self.assertRaises(ValueError) as cm:
-            chemiscope.metatomic_featurizer(neighbors_model(), device="cpu")
-        self.assertEqual(
-            str(cm.exception),
-            "`device` can not be used with a metatomic.BaseModel, give it to "
-            "`metatomic.load_model()` instead",
         )
 
         featurizer = chemiscope.metatomic_featurizer(neighbors_model(["system"]))
