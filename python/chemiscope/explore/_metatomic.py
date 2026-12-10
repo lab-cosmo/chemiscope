@@ -12,6 +12,10 @@ class metatomic_featurizer:
         loaded with ``metatomic.load_model()``, or a ``metatomic.BaseModel``. Models
         exported with :py:class:`metatomic.torch.AtomisticModel` can be used by wrapping
         them in a ``metatomic.torch.LegacyModel``.
+    :param options: options to configure the model, as a dictionary of strings. They
+        are given to ``metatomic.load_model()`` for a path, and to the model's
+        ``set_options()`` otherwise. Which options exist depends on the model, for
+        example ``metatomic.torch.LegacyModel`` takes a ``"device"`` option.
     :param check_consistency: should we check the model for consistency when running,
         defaults to False.
     :param length_unit: Unit of length used in the structures.
@@ -45,11 +49,11 @@ class metatomic_featurizer:
         # Read the structures from the dataset
         structures = ase.io.read("data/explore_c-gap-20u.xyz", ":")
 
-        # Wrap the exported model ("model.pt") and give it to `metatomic_featurizer`
+        # Wrap the exported model ("model.pt"), and run it on a GPU
         model = metatomic.torch.LegacyModel(
             "model.pt", extensions_directory="extensions"
         )
-        featurizer = chemiscope.metatomic_featurizer(model)
+        featurizer = chemiscope.metatomic_featurizer(model, options={"device": "cuda"})
 
         chemiscope.explore(structures, featurizer=featurizer)
 
@@ -63,6 +67,7 @@ class metatomic_featurizer:
         self,
         model,
         *,
+        options=None,
         check_consistency=False,
         length_unit="Angstrom",
         variant=None,
@@ -84,8 +89,11 @@ class metatomic_featurizer:
             )
 
         if isinstance(model, (str, Path)):
-            model = metatomic.load_model(str(model))
-        elif not isinstance(model, metatomic.BaseModel):
+            model = metatomic.load_model(str(model), options)
+        elif isinstance(model, metatomic.BaseModel):
+            if options is not None:
+                model.set_options(dict(options))
+        else:
             raise TypeError(
                 "`model` must be a path or a metatomic.BaseModel, got "
                 f"{type(model).__name__}; wrap a metatomic.torch.AtomisticModel in "

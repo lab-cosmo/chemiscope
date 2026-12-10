@@ -1,3 +1,5 @@
+import os
+import tempfile
 import unittest
 from typing import Dict, List, Optional
 
@@ -161,6 +163,51 @@ def neighbors_model(sample_kinds=("system", "atom")):
     return Neighbors()
 
 
+SCALED_MODEL = """
+import numpy as np
+from metatensor import Labels, TensorBlock, TensorMap
+
+import metatomic
+
+
+class Scaled(metatomic.NumpyModel):
+    \"\"\"Sum of the positions of each system, multiplied by the `scale` option\"\"\"
+
+    def __init__(self):
+        self.scale = 1.0
+
+    def set_options(self, options):
+        self.scale = float(options.pop("scale", "1"))
+        if len(options) != 0:
+            raise ValueError(f"unknown options: {', '.join(options)}")
+
+    def capabilities(self):
+        return metatomic.ModelCapabilities(
+            atomic_types=[1, 6, 7, 8],
+            interaction_range=0.0,
+            length_unit="angstrom",
+            supported_devices=["cpu"],
+            dtype="float64",
+            outputs=[metatomic.Quantity(name="feature", unit="", sample_kind="system")],
+        )
+
+    def metadata(self):
+        return metatomic.ModelMetadata()
+
+    def requested_pair_lists(self, requested_outputs):
+        return []
+
+    def execute_inner(self, systems, selected_atoms, requested_outputs):
+        values = np.array([self.scale * s.positions.sum(axis=0) for s in systems])
+        samples = Labels.range("system", len(systems))
+        block = TensorBlock(values, samples, [], Labels.range("xyz", 3))
+        return [TensorMap(Labels.single(), [block])]
+
+
+model = Scaled()
+"""
+
+
 def neighbors(atoms):
     distances = np.linalg.norm(atoms.positions[:, None] - atoms.positions, axis=-1)
     return ((distances < 1.5).sum(axis=1) - 1)[:, None]
@@ -216,6 +263,29 @@ class TestExploreCore(unittest.TestCase):
             "this model does not support per-structure features calculation for "
             "'feature' output",
         )
+
+    def test_options_with_path(self):
+        expected = np.array([atoms.positions.sum(axis=0) for atoms in STRUCTURES])
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "scaled.py")
+            with open(path, "w") as fd:
+                fd.write(SCALED_MODEL)
+
+            featurizer = chemiscope.metatomic_featurizer(path)
+            np.testing.assert_allclose(featurizer(STRUCTURES, None), expected)
+
+            featurizer = chemiscope.metatomic_featurizer(path, options={"scale": "2"})
+            np.testing.assert_allclose(featurizer(STRUCTURES, None), 2 * expected)
+
+    def test_options_with_model(self):
+        expected = np.array([atoms.positions.sum(axis=0) for atoms in STRUCTURES])
+        namespace = {}
+        exec(SCALED_MODEL, namespace)
+
+        featurizer = chemiscope.metatomic_featurizer(
+            namespace["model"], options={"scale": "3"}
+        )
+        np.testing.assert_allclose(featurizer(STRUCTURES, None), 3 * expected)
 
 
 if __name__ == "__main__":

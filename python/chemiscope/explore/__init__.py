@@ -52,9 +52,9 @@ def get_featurizer(name):
 
         model = load_atomistic_model(path)
         device = pick_device(model.capabilities().supported_devices, None)
-        model = LegacyModel(model)
-        model.set_options({"device": device})
-        return metatomic_featurizer(model, batch_size=16)
+        return metatomic_featurizer(
+            LegacyModel(model), options={"device": device}, batch_size=16
+        )
     elif name == "pet-mad-1.0":
         try:
             import torch
