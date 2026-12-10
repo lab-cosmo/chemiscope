@@ -153,7 +153,9 @@ class metatomic_featurizer:
         else:
             atoms = np.array([(s, a) for s, a, _ in environments], dtype=np.int32)
             selected_atoms = Labels(
-                ["system", "atom"], np.unique(atoms.reshape(-1, 2), axis=0)
+                ["system", "atom"],
+                np.unique(atoms.reshape(-1, 2), axis=0),
+                assume_unique=True,
             )
 
         (features,) = metatomic.execute_model(
@@ -223,6 +225,7 @@ def _system(structure, factor, capabilities, pair_lists):
                 "cell_shift_c",
             ],
             np.column_stack([i, j, shifts]).astype(np.int32),
+            assume_unique=True,
         )
         pairs = TensorBlock(
             values=vectors.reshape(-1, 3, 1).astype(dtype),
