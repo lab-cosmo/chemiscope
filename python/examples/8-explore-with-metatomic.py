@@ -196,13 +196,13 @@ class FeatureModel(metatomic.TorchModel):
 
             # get the pair list for this system
             pairs = system.pairs(self._pairs)
-            i = pairs.samples.column("first_atom")
+            i = pairs.samples.column("first_atom").to(torch.int64)
 
             r_ij = torch.linalg.vector_norm(pairs.values.reshape(-1, 3), dim=1)
             r_ij /= self.cutoff
 
             for k in range(self.max_k):
-                features[i, k] += torch.pow(r_ij, k)
+                features[:, k].index_add_(0, i, torch.pow(r_ij, k))
 
             all_features.append(features)
 
