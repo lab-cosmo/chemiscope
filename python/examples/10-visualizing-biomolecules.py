@@ -204,7 +204,7 @@ chemiscope.show(
         structure_settings={
             "cartoon": True,
             "environments": {"cutoff": 5.0, "byResidue": True, "bgStyle": "cartoon"},
-        }
+        },
     ),
 )
 
