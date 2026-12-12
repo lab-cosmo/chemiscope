@@ -1,0 +1,19 @@
+{
+  "name": "chemiscope",
+  "version": "0.1.0",
+  "description": "Interactive structure-property explorers for molecules, materials and biomolecules with chemiscope: build a dataset, turn it into one shareable page, and check it before handing it over.",
+  "author": {
+    "name": "chemiscope developers"
+  },
+  "homepage": "https://chemiscope.org",
+  "repository": "https://github.com/lab-cosmo/chemiscope",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "chemistry",
+    "materials science",
+    "molecular visualization",
+    "molecular dynamics",
+    "machine learning potentials",
+    "atomistic simulation"
+  ]
+}
