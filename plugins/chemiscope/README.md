@@ -42,7 +42,11 @@ Run `codex plugin list` to verify installation. Python dependencies are separate
 ### Antigravity
 
 Copy this folder to `~/.gemini/config/plugins/chemiscope/`. Antigravity reads
-`.antigravity-plugin/plugin.json`.
+`.antigravity-plugin/plugin.json`. In Antigravity's side pane and `<agent-embed>`
+inline frames, external CDNs and `'unsafe-eval'` are blocked by CSP while WebGL works:
+`mode="structure"` renders natively with inlined `chemiscope.min.js`, whereas
+`mode="default"` / `mode="map"` (Plotly `scattergl` / `regl`) should be opened as a
+standalone `to_html.py` HTML file in a regular browser.
 
 ### Other agents that read Agent Skills
 
@@ -68,8 +72,8 @@ The skill:
 
 - `skills/chemiscope/SKILL.md`: how to build chemiscope datasets in Python, adapted
   from the skill in the chemiscope repository (`docs/skills/`), plus a section on
-  working in Claude and Codex. It covers offline pages, inline previews, browser checks,
-  network permissions and local alternatives to model downloads.
+  working in Claude, Codex and Antigravity. It covers offline pages, inline previews,
+  browser checks, network permissions and local alternatives to model downloads.
 - `skills/chemiscope/settings-reference.md`, `shapes-reference.md`: the full settings
   and shapes references, unchanged from the repository.
 - `skills/chemiscope/scripts/to_html.py`: turns a dataset (`.json` / `.json.gz`) into

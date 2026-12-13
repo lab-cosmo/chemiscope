@@ -102,6 +102,18 @@ notebook, make a self-contained page. For a small interactive preview, see
   visualization tool. Follow its current instructions. A shell alone cannot display
   an interactive viewer. If Chromium is installed but fails to launch, check sandbox
   permissions before reinstalling it.
+- **Antigravity**: Workspace `.html` files open as source text in the side pane; to
+  render in the side pane or inline via `<agent-embed>`, create the `.html` file in
+  the conversation's artifact directory with `ArtifactMetadata` (`UserFacing: true`).
+  Antigravity's iframe CSP blocks external CDNs (`cdn.jsdelivr.net`) and disallows
+  `'unsafe-eval'` (`Function()`). Inline `chemiscope.min.js` from the installed wheel
+  instead of loading from a CDN. WebGL itself works, so `mode="structure"`
+  (`StructureVisualizer` / 3Dmol) renders natively both in the side pane and inline.
+  In `mode="default"` and `mode="map"`, Plotly's `scattergl` (`regl`) calls
+  `Function.apply(...)`, which throws `EvalError` under strict CSP and is misreported
+  by Plotly as `"WebGL is not supported by your browser"`. Deliver the standalone
+  `to_html.py` HTML file to open in the user's browser for full map + structure views,
+  and optionally embed a `mode="structure"` artifact in chat for a live 3D preview.
 
 ### Network access
 
@@ -129,6 +141,13 @@ data, or a viewer that must be shared. Never upload a dataset to make a preview.
   The standalone page includes the full viewer and is too large for this fragment.
 - **Claude**: Use the inline example only when the chat offers a compatible HTML
   widget. Keep the dataset small enough for the tool's input budget.
+- **Antigravity**: Register a compact HTML artifact in the artifact directory and
+  embed it with `<agent-embed src="file:///.../widget.html"></agent-embed>`. Keep the
+  height under `450px` with explicit pixel heights (no `100vh` or `height: 100%` on
+  top-level containers), inline `chemiscope.min.js` from the installed package rather
+  than using the jsDelivr `<script>` tag, and use `Chemiscope.StructureVisualizer`
+  (`mode="structure"`) since strict CSP (`no unsafe-eval`) blocks Plotly `scattergl`
+  (`regl`).
 
 ```html
 <div id="cs-demo" role="region" aria-label="Interactive structure and property map">
