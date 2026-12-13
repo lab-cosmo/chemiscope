@@ -44,26 +44,31 @@ script, check the page yourself, then hand it over.
    arguments as `show`). Always pass `metadata={"name": ...}`, or the page title reads
    `<unknown>`. Add `description`, units and property descriptions so the page explains
    itself.
-2. **Make the page**:
+2. **Make the page** (script paths are relative to the folder of this `SKILL.md`):
    ```bash
-   python ${CLAUDE_PLUGIN_ROOT}/skills/chemiscope/scripts/to_html.py dataset.json.gz page.html \
+   python scripts/to_html.py dataset.json.gz page.html \
        --mode default        # default (map + structure) | structure | map
    ```
-   If `${CLAUDE_PLUGIN_ROOT}` is not set, use the `scripts/` folder next to this file.
    The script inlines the chemiscope JavaScript shipped in the installed Python package
    (no network needed), embeds structure files written by `write_external_structures`,
    and gzip-compresses data over 1 MB (the browser unpacks it). Expect ~3.3 MB for the
    viewer itself plus the compressed data.
 3. **Check it before handing it over**:
    ```bash
-   python ${CLAUDE_PLUGIN_ROOT}/skills/chemiscope/scripts/check_page.py page.html shot.png
-   python .../check_page.py page.html shot.png --select 0 --select 5      # specific frames
-   python .../check_page.py page.html shot.png --select 0 --atom 12       # atom-target data
+   python scripts/check_page.py page.html shot.png
+   python scripts/check_page.py page.html shot.png --select 0 --select 5   # specific frames
+   python scripts/check_page.py page.html shot.png --select 0 --atom 12    # atom-target data
    ```
-   Then open the PNG and look at it: axes are the intended properties, colors vary, the
-   structure is visible and centred, shapes are a sensible size, nothing is blank. Fix
-   the dataset and rebuild if not. If Chromium is missing and cannot be installed, skip
-   this step and say that the page was not checked visually.
+   Besides the screenshot it prints a text report: map axes, colour property, number of
+   points and how many are hidden by NaN, how much of each panel is drawn and where, and
+   the info panel values; then `VERDICT: OK` or `VERDICT: CHECK` with one `CHECK:` line
+   per likely problem (empty viewer, points not drawn, constant axis or colour, shapes
+   filling the viewer, a structure drawn tiny, a selection that failed). Confirm from the
+   report that the axes and colour are the intended properties and fix every `CHECK:`.
+   If you can read images, also open the PNG: the report does not judge whether the
+   structure looks chemically right. Fix the dataset and rebuild until it is clean. If
+   Chromium is missing and cannot be installed, skip this step and say that the page was
+   not checked.
 4. **Deliver** the page as a published artifact page when the session can publish one
    (the person can open it anywhere and share it), otherwise send `page.html` as a file.
    Also offer the `dataset.json.gz`, which opens at chemiscope.org and in Jupyter with

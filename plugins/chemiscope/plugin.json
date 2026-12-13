@@ -1,0 +1,40 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "chemiscope",
+  "version": "0.1.0",
+  "description": "Interactive structure-property explorers for molecules, materials and biomolecules with chemiscope: build a dataset, turn it into one shareable page, and check it before handing it over.",
+  "author": {
+    "name": "chemiscope developers",
+    "url": "https://github.com/lab-cosmo/chemiscope"
+  },
+  "homepage": "https://chemiscope.org",
+  "repository": "https://github.com/lab-cosmo/chemiscope",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "chemistry",
+    "materials science",
+    "molecular visualization",
+    "molecular dynamics",
+    "machine learning potentials",
+    "atomistic simulation"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "chemiscope",
+        "shortDescription": "Structure-property explorers",
+        "longDescription": "Builds chemiscope explorers that link a property map to a 3D structure viewer: click a point to see its molecule, crystal or atomic environment. Works with xyz/extxyz, CIF, POSCAR, PDB, ASE, MDAnalysis and more; shows MD trajectories, per-atom properties, forces as arrows and descriptor maps. The result is one self-contained HTML page, checked in a headless browser before it is handed over.",
+        "developerName": "chemiscope developers",
+        "category": "Developer Tools",
+        "websiteURL": "https://chemiscope.org",
+        "defaultPrompt": [
+          "Make a chemiscope explorer of the structures and energies in this extxyz file",
+          "Show this MD trajectory with forces as arrows and energy over time",
+          "Map these structures by a PCA of their descriptors, colored by energy"
+        ],
+        "logo": "./assets/chemiscope-icon.png",
+        "composerIcon": "./assets/chemiscope-icon.png"
+      }
+    }
+  }
+}

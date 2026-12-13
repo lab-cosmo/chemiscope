@@ -15,5 +15,6 @@
     "molecular dynamics",
     "machine learning potentials",
     "atomistic simulation"
-  ]
+  ],
+  "icon": "./assets/chemiscope-icon.png"
 }

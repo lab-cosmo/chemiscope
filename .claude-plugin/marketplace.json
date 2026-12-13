@@ -1,0 +1,15 @@
+{
+  "name": "chemiscope",
+  "description": "Agent plugins from the chemiscope project.",
+  "owner": {
+    "name": "chemiscope developers",
+    "url": "https://github.com/lab-cosmo/chemiscope"
+  },
+  "plugins": [
+    {
+      "name": "chemiscope",
+      "source": "./plugins/chemiscope",
+      "description": "Build interactive chemiscope explorers that link a property map to a 3D structure viewer, as one shareable page or a notebook widget."
+    }
+  ]
+}

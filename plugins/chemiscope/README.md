@@ -1,10 +1,14 @@
 # chemiscope plugin
 
-Lets Claude build [chemiscope](https://chemiscope.org) explorers: a property map linked
-to a 3D structure viewer, for molecules, crystals, atomic environments, MD trajectories
-and biomolecules.
+Lets an AI agent build [chemiscope](https://chemiscope.org) explorers: a property map
+linked to a 3D structure viewer, for molecules, crystals, atomic environments, MD
+trajectories and biomolecules.
 
 ## Install
+
+The plugin lives in `plugins/chemiscope/` of the chemiscope repository.
+
+### Claude Code
 
 In Claude Code (2.1.275 or later):
 
@@ -19,10 +23,42 @@ claude plugin marketplace add lab-cosmo/chemiscope
 claude plugin install chemiscope@chemiscope
 ```
 
-The plugin lives in `plugins/chemiscope/` of the chemiscope repository, listed by
-`.claude-plugin/marketplace.json` at the repository root.
+The marketplace is `.claude-plugin/marketplace.json` at the repository root.
+
+### Codex (CLI and the ChatGPT desktop app)
+
+```bash
+codex plugin marketplace add lab-cosmo/chemiscope
+codex plugin add chemiscope@chemiscope
+```
+
+The marketplace is `.agents/plugins/marketplace.json` at the repository root.
+
+### Antigravity
+
+Copy this folder to `~/.gemini/config/plugins/chemiscope/`. Antigravity reads
+`.antigravity-plugin/plugin.json`.
+
+### Other agents that read Agent Skills
+
+Agents that load skills from `~/.agents/skills/`, such as DeepSeek Harness, need only the
+skill: copy `skills/chemiscope/` to `~/.agents/skills/chemiscope/`. In DeepSeek Harness,
+skills load in the Standard, PTC and Cordis agent presets, not in Chat or Minimal.
 
 ## What it contains
+
+Manifests, one per platform (keep their `version` fields in step):
+
+- `.claude-plugin/plugin.json`: Claude Code and the Claude plugin directory.
+- `plugin.json`: the portable [Agent Plugins](https://agent-plugins.org) manifest, with
+  the ChatGPT and Codex listing under `extensions.com.openai`.
+- `.antigravity-plugin/plugin.json`: Antigravity, with display name, logo and suggested
+  prompts.
+- `assets/chemiscope-icon.png` (512 px, rendered from `assets/chemiscope-icon.svg`,
+  itself a copy of `docs/_static/chemiscope-icon-no-name.svg`).
+
+The skill:
+
 
 - `skills/chemiscope/SKILL.md`: how to build chemiscope datasets in Python, adapted
   from the skill in the chemiscope repository (`docs/skills/`), plus a section on
@@ -33,8 +69,10 @@ The plugin lives in `plugins/chemiscope/` of the chemiscope repository, listed b
   one self-contained HTML page, using the JavaScript bundled in the `chemiscope` Python
   package. Embeds external structure files and gzip-compresses data over 1 MB.
 - `skills/chemiscope/scripts/check_page.py`: opens such a page in headless Chromium
-  (Playwright), optionally selects frames or atoms, and saves screenshots so Claude can
-  look at the result before handing it over.
+  (Playwright), optionally selects frames or atoms, saves screenshots, and prints a text
+  report with a `VERDICT: OK|CHECK` line (empty viewer, undrawn points, constant axes,
+  oversized shapes), so the result can be checked before handing it over, also by a
+  model that cannot read images.
 
 ## Requirements
 
