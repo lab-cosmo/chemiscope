@@ -84,11 +84,16 @@ The skill:
   report with a `VERDICT: OK|CHECK` line (empty viewer, undrawn points, constant axes,
   oversized shapes), so the result can be checked before handing it over, also by a
   model that cannot read images.
+- `skills/chemiscope/dsh-inline.md`: DeepSeek Harness in-chat viewer — the `chemiscope`
+  fence format, the fence-layer contract, the Python setup and the size limits.
 
 ## Requirements
 
 `pip install chemiscope ase` (or another structure reader). For the page check:
 `pip install playwright && playwright install chromium`.
+
+In DeepSeek Harness, build datasets with a normal Python venv: the Python bundled with the
+runtime cannot load pip-installed native wheels.
 
 Tested with chemiscope 1.1.1 against the examples in `python/examples` of the
 repository: all datasets render.

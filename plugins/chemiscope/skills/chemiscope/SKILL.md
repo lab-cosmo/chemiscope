@@ -114,6 +114,14 @@ notebook, make a self-contained page. For a small interactive preview, see
   by Plotly as `"WebGL is not supported by your browser"`. Deliver the standalone
   `to_html.py` HTML file to open in the user's browser for full map + structure views,
   and optionally embed a `mode="structure"` artifact in chat for a live 3D preview.
+- **DeepSeek Harness (DSH)**: The chat renders Markdown without an HTML parser, so raw
+  HTML stays literal text, and the right-hand HTML preview is static (DOMPurify,
+  `script-src 'none'`) — a pasted page never runs. A live viewer needs a Markdown fence
+  layer: a small DSH client plugin that claims the `chemiscope` fence language. See
+  [dsh-inline.md](dsh-inline.md) for the fence format, the layer contract and the Python
+  setup; everything else follows the page workflow above. The Python bundled with DSH is
+  code-signed and rejects pip-installed native wheels, so build datasets with a normal
+  Python venv.
 
 ### Network access
 
@@ -148,6 +156,10 @@ data, or a viewer that must be shared. Never upload a dataset to make a preview.
   than using the jsDelivr `<script>` tag, and use `Chemiscope.StructureVisualizer`
   (`mode="structure"`) since strict CSP (`no unsafe-eval`) blocks Plotly `scattergl`
   (`regl`).
+- **DeepSeek Harness**: Needs a fence layer registered for the `chemiscope` language
+  (see [dsh-inline.md](dsh-inline.md)); the fence body is the compact dataset JSON and
+  renders in a sandboxed iframe. Keep the fence small, because the dataset travels inside
+  the message.
 
 ```html
 <div id="cs-demo" role="region" aria-label="Interactive structure and property map">
@@ -210,6 +222,7 @@ data, or a viewer that must be shared. Never upload a dataset to make a preview.
 | Interactive view in a Jupyter / marimo / Colab notebook | `chemiscope.show(...)` (or `show_input(file)`) |
 | Shareable file, open online | `chemiscope.write_input("data.json.gz", ...)` → load at chemiscope.org |
 | Single offline HTML file | `scripts/to_html.py` (above) |
+| Live viewer inside a DeepSeek Harness chat message | `chemiscope` fence + a fence layer ([dsh-inline.md](dsh-inline.md)) |
 | Embed in Sphinx documentation | `chemiscope.sphinx` extension + `.. chemiscope::` directive |
 | Embed in a Streamlit app | `chemiscope.streamlit.viewer(dataset, ...)` |
 | Scripted PNG images / fully headless | `chemiscope.headless(...)` |
