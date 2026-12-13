@@ -35,6 +35,10 @@ codex plugin add chemiscope@chemiscope
 Codex reads the same `.claude-plugin/marketplace.json`, and installs the plugin from its
 portable `plugin.json`.
 
+For a local checkout, pass its absolute path to `codex plugin marketplace add`.
+Check `codex plugin marketplace list` first for a conflicting marketplace name.
+Run `codex plugin list` to verify installation. Python dependencies are separate.
+
 ### Antigravity
 
 Copy this folder to `~/.gemini/config/plugins/chemiscope/`. Antigravity reads
@@ -62,10 +66,10 @@ Manifests (keep their `version` fields in step):
 
 The skill:
 
-
 - `skills/chemiscope/SKILL.md`: how to build chemiscope datasets in Python, adapted
   from the skill in the chemiscope repository (`docs/skills/`), plus a section on
-  working inside Claude: making a page, checking it, network limits and fallbacks.
+  working in Claude and Codex. It covers offline pages, inline previews, browser checks,
+  network permissions and local alternatives to model downloads.
 - `skills/chemiscope/settings-reference.md`, `shapes-reference.md`: the full settings
   and shapes references, unchanged from the repository.
 - `skills/chemiscope/scripts/to_html.py`: turns a dataset (`.json` / `.json.gz`) into
@@ -83,8 +87,10 @@ The skill:
 `pip install playwright && playwright install chromium`.
 
 Tested with chemiscope 1.1.1 against the examples in `python/examples` of the
-repository: all datasets render; `explore` with the built-in featurizers needs access to
-huggingface.co.
+repository: all datasets render.
+The self-contained HTML works offline. Built-in `explore` featurizers may need
+huggingface.co to download weights. Inline viewers require a compatible host,
+WebGL and access to the viewer script. See the [agent workflow](skills/chemiscope/SKILL.md#working-inside-ai-agents-read-first).
 
 ## License
 

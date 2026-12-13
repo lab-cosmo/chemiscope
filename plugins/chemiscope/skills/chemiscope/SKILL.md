@@ -20,9 +20,8 @@ molecules and materials. A dataset pairs **structures** (atomic geometries) with
 sync: a 2D/3D **property map** (Plotly), a 3D **structure viewer** (3Dmol), and an
 **info** panel. Clicking a point on the map shows its structure or atomic environment.
 
-> Requires `pip install chemiscope` plus a reader such as `ase` (or `chemfiles`,
-> `MDAnalysis`, `stk`, `openmm`). Install with
-> `pip install --break-system-packages chemiscope ase` where pip asks for it.
+> Install `chemiscope` and a reader such as `ase` in the Python environment that
+> runs the scripts. Prefer a virtual environment for new dependencies.
 
 ## When chemiscope is the right tool, and when not
 
@@ -52,11 +51,11 @@ error; `to_html.py` does not check, and `check_page.py` reports `NOT LOADED`). W
 structures, only `map` loads. When one fixed chart is all that is needed, a plotting
 library is simpler than `map` mode.
 
-## Working inside Claude (read first)
+## Working inside AI agents (read first)
 
-Claude usually has no live notebook, so `chemiscope.show(...)` displays nothing. Build
-the dataset in Python, turn it into a single self-contained page with the bundled
-script, check the page yourself, then hand it over.
+In a live notebook, use `chemiscope.show(...)`. In a terminal or chat without a
+notebook, make a self-contained page. For a small interactive preview, see
+[Inline in the chat](#inline-in-the-chat).
 
 1. **Build the dataset** with `chemiscope.write_input("dataset.json.gz", ...)` (same
    arguments as `show`). Always pass `metadata={"name": ...}`, or the page title reads
@@ -88,68 +87,102 @@ script, check the page yourself, then hand it over.
    structure looks chemically right. Fix the dataset and rebuild until it is clean. If
    Chromium is missing and cannot be installed, skip this step and say that the page was
    not checked.
-4. **Deliver** the page as a published artifact page when the session can publish one
-   (the person can open it anywhere and share it), otherwise send `page.html` as a file.
-   Also offer the `dataset.json.gz`, which opens at chemiscope.org and in Jupyter with
-   `chemiscope.show_input(...)`. A few small structures for a quick look can instead be
-   shown inline in the chat (see "Inline in the chat" below).
+4. **Deliver** the checked HTML as a file or a local link. Offer the matching
+   `dataset.json.gz` for Jupyter (`chemiscope.show_input(...)`) or chemiscope.org.
+   Publish or upload data only when authorized. For paper figures, use headless
+   screenshots and compose them with matplotlib.
 
-Limits of pages in Claude:
-- A published page can be at most 16 MB. Past that, reduce the data: drop solvent or
-  membrane atoms with an atom selection, keep every n-th frame, or round coordinates. A
-  map of many points can leave the structures out and use `map` mode.
-- The PNG/SVG export buttons inside the viewer do nothing in Claude's page sandbox. For
-  static images, use `check_page.py` screenshots or `chemiscope.headless` (below).
-- Treat a request for "a figure for the paper" as a static image job: use headless
-  screenshots and compose them with matplotlib, rather than a page.
+### Host differences
 
-Network: Claude's sandbox often blocks huggingface.co. `chemiscope.explore` with the
-built-in featurizers (`"ecumetric-1.0"`, `"pet-mad-1.0"`) downloads weights from there
-and then fails with a proxy/403 error. Do not try other hosts. Instead tell the person
-that the default featurizer needs huggingface.co (they can allow it in their Claude
-settings) and fall back to: a local metatomic model via
-`chemiscope.metatomic_featurizer(model="model.pt")`, a custom featurize function
-(composition vectors, SOAP via `featomic`, any descriptor + PCA/t-SNE), or descriptors
-the person already has.
+- **Claude**: Some published artifact pages have a 16 MB limit and may disable
+  PNG/SVG downloads. Check the destination. If needed, sample fewer frames or
+  atoms, round coordinates, or use map-only mode. Use headless capture for exports.
+- **Codex CLI and desktop**: Use local HTML for portable delivery. The Claude page
+  limit does not apply to local files. A desktop session may also offer an inline
+  visualization tool. Follow its current instructions. A shell alone cannot display
+  an interactive viewer. If Chromium is installed but fails to launch, check sandbox
+  permissions before reinstalling it.
+
+### Network access
+
+Check the Python process and the viewer separately. A working CDN script in a
+browser says nothing about model downloads from Python, or vice versa.
+
+- The page workflow above works offline with installed dependencies and local data.
+- Built-in `chemiscope.explore` featurizers may need Hugging Face on a cache miss.
+  Claude may report proxy errors or HTTP 403. In a restricted Codex shell even DNS
+  resolution may fail. Use the host's permission flow when access is needed.
+  A successful HEAD request, even after redirects, does not verify a full download
+  or inference. Do not route around restrictions.
+- Without access, use a local model with `chemiscope.metatomic_featurizer(model="model.pt")`,
+  a custom featurizer, or supplied descriptors. Explain any change of representation.
 
 ### Inline in the chat
 
-When the session has a tool that renders HTML widgets inside the chat and lets them load
-scripts from `cdn.jsdelivr.net`, a small explorer can sit in the conversation instead of
-a page. Use it for a quick look during a discussion: up to a few dozen small structures,
-about 20 KB of JSON, since you write every byte of it (roughly 8k tokens for 20 KB).
-Data already public on GitHub can be fetched at any size from
-`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>` (`.json.gz` through
-`DecompressionStream("gzip")`). Anything larger, computed from the person's files, to be
-shared, or to be checked with `check_page.py`, goes through the page workflow above.
+Use a small embedded dataset when the host supports scripts from
+`cdn.jsdelivr.net` and WebGL. Keep the offline page for larger datasets, private
+data, or a viewer that must be shared. Never upload a dataset to make a preview.
+
+- **Codex desktop with Visualize**: Use an HTML fragment under 1 MB. The tested
+  preview permits static jsDelivr scripts but blocks remote data connections
+  (`connect-src blob: data:`). Embed the JSON directly. Do not use `fetch` or XHR.
+  The standalone page includes the full viewer and is too large for this fragment.
+- **Claude**: Use the inline example only when the chat offers a compatible HTML
+  widget. Keep the dataset small enough for the tool's input budget.
 
 ```html
-<div id="cs-status">Loading chemiscope…</div>
-<div id="cs-meta"></div>
-<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
-  <div id="cs-map" style="height:360px;position:relative"></div>
-  <div><div id="cs-structure" style="height:300px;position:relative"></div><div id="cs-info"></div></div>
+<div id="cs-demo" role="region" aria-label="Interactive structure and property map">
+  <div id="cs-status" role="status">Loading chemiscope…</div>
+  <div id="cs-meta" style="height:36px"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px">
+    <div id="cs-map" style="height:360px;position:relative"></div>
+    <div>
+      <div id="cs-structure" style="height:300px;position:relative"></div>
+      <div id="cs-info" style="min-height:100px"></div>
+    </div>
+  </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chemiscope@1/dist/chemiscope.min.js"></script>
 <script>
-const dataset = DATASET_JSON;
-const statusEl = document.getElementById("cs-status");
-Chemiscope.DefaultVisualizer.load(
-  { map: "cs-map", info: "cs-info", meta: "cs-meta", structure: "cs-structure" },
-  dataset, new Chemiscope.Warnings(),
-).then(() => { statusEl.textContent = "Click a point to show its structure."; },
-       (e) => { statusEl.textContent = "Failed: " + e.message; });
+(async () => {
+  const root = document.getElementById("cs-demo");
+  const status = root.querySelector("#cs-status");
+  try {
+    if (!window.Chemiscope) throw Error("Viewer script unavailable");
+    const probe = document.createElement("canvas");
+    if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) {
+      throw Error("WebGL unavailable in this view");
+    }
+    const dataset = DATASET_JSON;
+    await Chemiscope.DefaultVisualizer.load(
+      {map: "cs-map", info: "cs-info", meta: "cs-meta", structure: "cs-structure"},
+      dataset, new Chemiscope.Warnings()
+    );
+    status.hidden = true;
+    window.dispatchEvent(new Event("resize"));
+  } catch (error) {
+    status.textContent = "Chemiscope failed to load: " + error.message;
+  }
+})();
 </script>
 ```
 
-- Replace `DATASET_JSON` with `json.dumps(chemiscope.create_input(...), separators=(",", ":"))`;
-  round coordinates to 3 decimals to shorten it.
-- Give every panel an explicit height: chemiscope fills its containers, and the widget is
-  only about 680 px wide.
-- For `mode="structure"`, call `Chemiscope.StructureVisualizer.load({meta, structure, info}, ...)`
-  and drop the map container; the rules of "Which mode" apply unchanged.
-- Neither you nor `check_page.py` can see the widget: keep the status line, and ask the
-  person whether the map and the structure show.
+- Replace `DATASET_JSON` with the output of
+  `json.dumps(chemiscope.create_input(...), separators=(",", ":")).replace("<", r"\u003c")`
+  to protect the script boundary. Use distinct IDs for multiple explorers.
+- For `mode="structure"`, remove the map container and call
+  `Chemiscope.StructureVisualizer.load({meta, structure, info}, dataset, new Chemiscope.Warnings())`
+  with the three element IDs. Keep explicit heights for both metadata and viewer.
+- If only the title and metadata dialog appear, check the viewer's bounding box.
+  The metadata host uses 100% height. In quirks mode an unsized parent can fill
+  the frame and push the entire 3D viewer below it. Keep the fixed title row
+  (increase it for long titles). Check WebGL separately if the canvas is visible
+  but blank. A successful preview alone does not establish live chat support.
+- In Codex, when available, use the Visualize skill's `scripts/render.py` to wrap
+  the fragment for testing. In Playwright inspect the **iframe**, verify the 3D
+  canvas, and change the selection. Check the screenshot and selected properties.
+  Distinguish this preview from the recipient's live chat. `check_page.py` targets
+  the standalone output from `to_html.py`. If the preview fails, offer that page.
 
 ## Choosing the right output elsewhere
 
@@ -442,7 +475,7 @@ chemiscope.explore(structures, featurizer="ecumetric-1.0",      # needs huggingf
 # per-atom maps: a model with per-atom features + environments=...
 ```
 
-`pip install chemiscope[explore]` brings torch, metatomic, upet and vesin. In Claude,
+`pip install chemiscope[explore]` brings torch, metatomic, upet and vesin. If appropriate,
 install torch from the CPU index first if the default wheel is too large:
 `pip install torch --index-url https://download.pytorch.org/whl/cpu`.
 
@@ -458,7 +491,7 @@ w.settings = {...}                           # reassign a complete dict to chang
 w.close()
 ```
 
-Playwright-based; works in Claude's sandbox when Chromium is installed. Compose the
+Requires Playwright and permission to launch Chromium. Compose the
 images with matplotlib for paper figures (structure snapshots placed on a property map).
 
 ## Gotchas & validation cheat-sheet
@@ -473,7 +506,7 @@ images with matplotlib for paper figures (structure snapshots placed on a proper
 - Change a widget's view by reassigning `.settings` with a **complete** dict.
 - `frames=` / `meta=` are deprecated aliases for `structures=` / `metadata=`.
 - `extract_properties` drops properties not present in *every* structure (with a warning).
-- Pages over 16 MB cannot be published: subsample or select atoms.
+- Verify the destination’s size and network limits before choosing inline delivery.
 
 ## Citing
 
