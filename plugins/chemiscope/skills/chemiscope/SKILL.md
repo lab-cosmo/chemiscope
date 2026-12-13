@@ -30,9 +30,27 @@ sync: a 2D/3D **property map** (Plotly), a 3D **structure viewer** (3Dmol), and 
   descriptors where each point is a structure or an atom, trajectories, per-atom
   properties, forces, tensors, protein MD frames against RMSD or a collective variable.
 - **Prefer something else** for a single publication-style protein rendering with
-  surfaces or density maps (Mol*/PyMOL), for a plain chart with no structures (a normal
-  plotting library), or for millions of small molecules shown only as 2D formulas
-  (TMAP/Faerun). Chemiscope maps comfortably hold hundreds of thousands of points.
+  surfaces or density maps (Mol*/PyMOL), for one fixed chart with no structures (a normal
+  plotting library), or for small molecules shown only as 2D formulas (TMAP/Faerun):
+  chemiscope draws structures in 3D only.
+- **Size**: maps hold millions of points. Above 50 000 points chemiscope draws a
+  level-of-detail sample of the current view and adds points when zooming in. The
+  structures are what make a dataset heavy (about 2 KB of JSON for a 30-atom molecule),
+  so for millions of points use `map` mode, or write the structures as external files
+  that a web server delivers on demand (see "Large datasets: external structures").
+
+### Which mode
+
+| Mode | Shows | Use it when | Needs |
+|---|---|---|---|
+| `default` | map, structure viewer, info panel | structures and numbers belong together: click a point, see its structure or atom | structures and at least 2 properties |
+| `structure` | structure viewer with a slider and play button, info panel | one or a few structures, or a trajectory to step through, with no pair of properties worth a map; a protein or binding pocket; arrows or ellipsoids on a structure. Properties still show in the info panel | structures; properties optional |
+| `map` | map, info panel | no structures, or too many to ship, but the reader should switch axes and colours among many properties | at least 2 properties; without structures, all `target="structure"` |
+
+With fewer than two properties, `default` and `map` pages do not load (`show` raises an
+error; `to_html.py` does not check, and `check_page.py` reports `NOT LOADED`). Without
+structures, only `map` loads. When one fixed chart is all that is needed, a plotting
+library is simpler than `map` mode.
 
 ## Working inside Claude (read first)
 
@@ -47,7 +65,7 @@ script, check the page yourself, then hand it over.
 2. **Make the page** (script paths are relative to the folder of this `SKILL.md`):
    ```bash
    python scripts/to_html.py dataset.json.gz page.html \
-       --mode default        # default (map + structure) | structure | map
+       --mode default        # default | structure | map: see "Which mode" above
    ```
    The script inlines the chemiscope JavaScript shipped in the installed Python package
    (no network needed), embeds structure files written by `write_external_structures`,
@@ -60,7 +78,8 @@ script, check the page yourself, then hand it over.
    python scripts/check_page.py page.html shot.png --select 0 --atom 12    # atom-target data
    ```
    Besides the screenshot it prints a text report: map axes, colour property, number of
-   points and how many are hidden by NaN, how much of each panel is drawn and where, and
+   points, how many are hidden by NaN and, on large maps, how many are drawn in the
+   current view, how much of each panel is drawn and where, and
    the info panel values; then `VERDICT: OK` or `VERDICT: CHECK` with one `CHECK:` line
    per likely problem (empty viewer, points not drawn, constant axis or colour, shapes
    filling the viewer, a structure drawn tiny, a selection that failed). Confirm from the
@@ -72,11 +91,13 @@ script, check the page yourself, then hand it over.
 4. **Deliver** the page as a published artifact page when the session can publish one
    (the person can open it anywhere and share it), otherwise send `page.html` as a file.
    Also offer the `dataset.json.gz`, which opens at chemiscope.org and in Jupyter with
-   `chemiscope.show_input(...)`.
+   `chemiscope.show_input(...)`. A few small structures for a quick look can instead be
+   shown inline in the chat (see "Inline in the chat" below).
 
 Limits of pages in Claude:
 - A published page can be at most 16 MB. Past that, reduce the data: drop solvent or
-  membrane atoms with an atom selection, keep every n-th frame, or round coordinates.
+  membrane atoms with an atom selection, keep every n-th frame, or round coordinates. A
+  map of many points can leave the structures out and use `map` mode.
 - The PNG/SVG export buttons inside the viewer do nothing in Claude's page sandbox. For
   static images, use `check_page.py` screenshots or `chemiscope.headless` (below).
 - Treat a request for "a figure for the paper" as a static image job: use headless
@@ -91,6 +112,45 @@ settings) and fall back to: a local metatomic model via
 (composition vectors, SOAP via `featomic`, any descriptor + PCA/t-SNE), or descriptors
 the person already has.
 
+### Inline in the chat
+
+When the session has a tool that renders HTML widgets inside the chat and lets them load
+scripts from `cdn.jsdelivr.net`, a small explorer can sit in the conversation instead of
+a page. Use it for a quick look during a discussion: up to a few dozen small structures,
+about 20 KB of JSON, since you write every byte of it (roughly 8k tokens for 20 KB).
+Data already public on GitHub can be fetched at any size from
+`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>` (`.json.gz` through
+`DecompressionStream("gzip")`). Anything larger, computed from the person's files, to be
+shared, or to be checked with `check_page.py`, goes through the page workflow above.
+
+```html
+<div id="cs-status">Loading chemiscope…</div>
+<div id="cs-meta"></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+  <div id="cs-map" style="height:360px;position:relative"></div>
+  <div><div id="cs-structure" style="height:300px;position:relative"></div><div id="cs-info"></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chemiscope@1/dist/chemiscope.min.js"></script>
+<script>
+const dataset = DATASET_JSON;
+const statusEl = document.getElementById("cs-status");
+Chemiscope.DefaultVisualizer.load(
+  { map: "cs-map", info: "cs-info", meta: "cs-meta", structure: "cs-structure" },
+  dataset, new Chemiscope.Warnings(),
+).then(() => { statusEl.textContent = "Click a point to show its structure."; },
+       (e) => { statusEl.textContent = "Failed: " + e.message; });
+</script>
+```
+
+- Replace `DATASET_JSON` with `json.dumps(chemiscope.create_input(...), separators=(",", ":"))`;
+  round coordinates to 3 decimals to shorten it.
+- Give every panel an explicit height: chemiscope fills its containers, and the widget is
+  only about 680 px wide.
+- For `mode="structure"`, call `Chemiscope.StructureVisualizer.load({meta, structure, info}, ...)`
+  and drop the map container; the rules of "Which mode" apply unchanged.
+- Neither you nor `check_page.py` can see the widget: keep the status line, and ask the
+  person whether the map and the structure show.
+
 ## Choosing the right output elsewhere
 
 | Goal | Use |
@@ -103,8 +163,8 @@ the person already has.
 | Scripted PNG images / fully headless | `chemiscope.headless(...)` |
 | Build a map from learned ML features automatically | `chemiscope.explore(...)` |
 
-`show` / `show_input` / `streamlit.viewer` / `to_html.py` all take a mode: `"default"`
-(map + structure), `"structure"` (3D only), `"map"` (map only).
+`show` / `show_input` / `streamlit.viewer` / `to_html.py` all take the same `mode`
+(`"default"`, `"structure"` or `"map"`; see "Which mode" above).
 
 ## Reference files (load on demand)
 
@@ -299,6 +359,7 @@ chemiscope.write_input(
                        "atomLabels": True, "labelsProperty": "charge"}],
     },
 )
+# one property, so no map: to_html.py charges.json.gz charges.html --mode structure
 ```
 
 ### Tensors as ellipsoids (e.g. polarizability)
@@ -404,8 +465,10 @@ images with matplotlib for paper figures (structure snapshots placed on a proper
 
 - `settings` must be a JSON-serializable **dict**.
 - `target="atom"` / atom-coloring / pockets require `environments` **and** `target="atom"`.
-- `mode="default"`/`"map"` needs **≥2 properties** for the map.
-- Properties-only dataset (no structures) requires every property `target="structure"`.
+- `mode="default"`/`"map"` needs **≥2 properties**, or the page does not load; with
+  fewer, use `mode="structure"`.
+- Properties-only dataset (no structures): `mode="map"` only, and every property
+  `target="structure"`.
 - Atom-property length = total atoms; structure-property length = number of structures.
 - Change a widget's view by reassigning `.settings` with a **complete** dict.
 - `frames=` / `meta=` are deprecated aliases for `structures=` / `metadata=`.

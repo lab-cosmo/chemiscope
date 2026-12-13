@@ -32,7 +32,8 @@ codex plugin marketplace add lab-cosmo/chemiscope
 codex plugin add chemiscope@chemiscope
 ```
 
-The marketplace is `.agents/plugins/marketplace.json` at the repository root.
+Codex reads the same `.claude-plugin/marketplace.json`, and installs the plugin from its
+portable `plugin.json`.
 
 ### Antigravity
 
@@ -47,15 +48,17 @@ skills load in the Standard, PTC and Cordis agent presets, not in Chat or Minima
 
 ## What it contains
 
-Manifests, one per platform (keep their `version` fields in step):
+Manifests (keep their `version` fields in step):
 
-- `.claude-plugin/plugin.json`: Claude Code and the Claude plugin directory.
-- `plugin.json`: the portable [Agent Plugins](https://agent-plugins.org) manifest, with
-  the ChatGPT and Codex listing under `extensions.com.openai`.
-- `.antigravity-plugin/plugin.json`: Antigravity, with display name, logo and suggested
-  prompts.
-- `assets/chemiscope-icon.png` (512 px, rendered from `assets/chemiscope-icon.svg`,
-  itself a copy of `docs/_static/chemiscope-icon-no-name.svg`).
+- `.claude-plugin/plugin.json`: read first by Claude Code; needed for the Claude plugin
+  directory checks (icon).
+- `plugin.json`: the portable [Agent Plugins](https://agent-plugins.org) manifest, read
+  first by Codex, with the ChatGPT and Codex listing under `extensions.com.openai`.
+- `.antigravity-plugin/plugin.json`: Antigravity. It reads the icon only from a
+  top-level `logo`, which the portable format does not allow, so this short manifest
+  carries it.
+- `assets/chemiscope-icon.png`: the icon of all three manifests, 512 px, rendered from
+  `docs/_static/chemiscope-icon-no-name.svg`.
 
 The skill:
 

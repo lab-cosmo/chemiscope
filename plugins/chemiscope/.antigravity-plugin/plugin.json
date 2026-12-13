@@ -1,28 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "chemiscope",
-  "displayName": "chemiscope",
-  "description": "Interactive structure-property explorers for molecules, materials and biomolecules with chemiscope: build a dataset, turn it into one shareable page, and check it before handing it over.",
   "version": "0.1.0",
-  "logo": "assets/chemiscope-icon.png",
-  "suggestedPrompts": [
-    "Make a chemiscope explorer of the structures and energies in this extxyz file",
-    "Show this MD trajectory with forces as arrows and energy over time",
-    "Map these structures by a PCA of their descriptors, colored by energy"
-  ],
-  "author": {
-    "name": "chemiscope developers",
-    "url": "https://github.com/lab-cosmo/chemiscope"
-  },
-  "homepage": "https://chemiscope.org",
-  "repository": "https://github.com/lab-cosmo/chemiscope",
-  "license": "BSD-3-Clause",
-  "keywords": [
-    "chemistry",
-    "materials science",
-    "molecular visualization",
-    "molecular dynamics",
-    "machine learning potentials",
-    "atomistic simulation"
-  ]
+  "description": "Interactive structure-property explorers for molecules, materials and biomolecules with chemiscope: build a dataset, turn it into one shareable page, and check it before handing it over.",
+  "logo": "assets/chemiscope-icon.png"
 }

@@ -5,7 +5,8 @@ Use it to look at a visualization before handing it over: wrong axes, a blank vi
 shapes that are far too big, or a load error all show up here. Besides the screenshot it
 prints a text report, so an agent that cannot read images can still check the page:
 
-    map: axes, number of points (and how many are hidden by NaN), constant axes or
+    map: axes, number of points (how many are hidden by NaN, and, above 50 000 points,
+         how many of them chemiscope draws in the current view), constant axes or
          colours, and whether the points were actually drawn
     structure: how much of each 3D viewer is drawn, where (the span includes the colour
                bar when atoms are coloured by a property), and with how many colours
@@ -59,15 +60,30 @@ DESCRIBE_JS = "() => {" + DEEP + r"""
     const title = (ax) => (ax && ax.title && (ax.title.text ?? ax.title)) || null;
     const axes = is3d ? [L.scene?.xaxis, L.scene?.yaxis, L.scene?.zaxis] : [L.xaxis, L.yaxis];
     const cols = is3d ? [main.x, main.y, main.z] : [main.x, main.y];
-    const n = (main.x || []).length;
-    let finite = 0;
-    for (let i = 0; i < n; i++) if (cols.every((c) => Number.isFinite(Number(c[i])))) finite++;
+    // the trace holds only the points drawn: above 50 000 points chemiscope draws a
+    // level-of-detail sample of the current view
+    const drawn = (main.x || []).length;
+    const isFinite = (c, i) => Number.isFinite(Number(c[i]));
+    let drawnFinite = 0;
+    for (let i = 0; i < drawn; i++) if (cols.every((c) => isFinite(c, i))) drawnFinite++;
+    // count the full data from the map's private fields, falling back to the trace
+    let n = drawn, finite = drawnFinite;
+    const map = window.chemiscopeViewer && window.chemiscopeViewer.map;
+    const props = map && map._data && map._target ? map._data[map._target] : null;
+    const axisNames = map && map._options
+      ? (is3d ? ['x', 'y', 'z'] : ['x', 'y']).map((k) => map._options[k].property.value) : [];
+    if (props && axisNames.length && axisNames.every((name) => props[name])) {
+      const full = axisNames.map((name) => props[name].values);
+      n = full[0].length;
+      finite = 0;
+      for (let i = 0; i < n; i++) if (full.every((c) => isFinite(c, i))) finite++;
+    }
     const distinct = (c) => new Set((c || []).filter((v) => Number.isFinite(Number(v)))).size;
     const color = main.marker && main.marker.color;
     const colorbar = gd.querySelector('.cbtitle');  // Plotly's drawn colour-bar title
     const area = is3d ? gd.querySelector('[id^="scene"]') : gd.querySelector('.nsewdrag');
     report.map = {
-      is3d, n, finite,
+      is3d, n, finite, drawn,
       axes: axes.map(title),
       distinct: cols.map(distinct),
       colorCount: Array.isArray(color) ? new Set(color.map(String)).size : (color === undefined ? 0 : 1),
@@ -176,8 +192,11 @@ def describe(report: dict, ink: list) -> tuple[list[str], list[str]]:
         names = "xyz"
         axes = ", ".join(f"{names[i]}={axis or '?'}" for i, axis in enumerate(plot["axes"]))
         hidden = plot["n"] - plot["finite"]
+        sampled = plot["drawn"] < plot["finite"]
         lines.append(f"map ({'3D' if plot['is3d'] else '2D'}): {axes}; color={plot['colorTitle'] or 'none'}; "
-                     f"{plot['n']} points" + (f", {hidden} hidden by NaN" if hidden else ""))
+                     f"{plot['n']} points" + (f", {hidden} hidden by NaN" if hidden else "")
+                     + (f"; {plot['drawn']} drawn in this view (chemiscope samples large maps, "
+                        "zooming in shows more)" if sampled else ""))
         if plot_ink is not None:
             lines.append(f"map drawing: {100 * plot_ink['coverage']:.2f}% of the plot area inked, "
                          f"{plot_ink['colors']} main colours")
