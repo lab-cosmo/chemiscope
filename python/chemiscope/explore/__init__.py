@@ -36,12 +36,12 @@ def get_featurizer(name):
 
     if name == "ecumetric-1.0":
         try:
-            import torch
             from huggingface_hub import hf_hub_download
+            from metatomic.torch import LegacyModel, load_atomistic_model, pick_device
         except ImportError as e:
             raise ImportError(
-                "Required package not found. Please install the dependencies with "
-                "`pip install chemiscope[explore]`."
+                f"Required package not found: {e}. Please install the "
+                "dependencies with `pip install chemiscope[explore]`."
             ) from e
 
         path = hf_hub_download(
@@ -50,16 +50,19 @@ def get_featurizer(name):
             revision="v1.0.0",
         )
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        return metatomic_featurizer(path, device=device, batch_size=16)
+        model = load_atomistic_model(path)
+        device = pick_device(model.capabilities().supported_devices, None)
+        return metatomic_featurizer(
+            LegacyModel(model), options={"device": device}, batch_size=16
+        )
     elif name == "pet-mad-1.0":
         try:
             import torch
             from upet.explore import PETMADFeaturizer
         except ImportError as e:
             raise ImportError(
-                "Required package not found. Please install the dependencies with "
-                "`pip install chemiscope[explore]`."
+                f"Required package not found: {e}. Please install the "
+                "dependencies with `pip install chemiscope[explore]`."
             ) from e
 
         device = "cuda" if torch.cuda.is_available() else "cpu"

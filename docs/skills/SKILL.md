@@ -280,7 +280,7 @@ metadata = {"name": "Dataset title",          # required (bare minimum)
 chemiscope.explore(structures, featurizer="ecumetric-1.0",
                    properties=chemiscope.extract_properties(structures))
 # write straight to a file: explore(..., write_input="out.json.gz")
-# custom model: featurizer = chemiscope.metatomic_featurizer(model="model.pt")
+# custom model: featurizer = chemiscope.metatomic_featurizer(metatomic.torch.LegacyModel("model.pt"))
 # "ecumetric-1.0" and "pet-mad-1.0" give one vector per structure. For atom-centered
 # environments, use a model with per-atom features and pass environments=...
 ```

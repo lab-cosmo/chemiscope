@@ -21,6 +21,8 @@ dependencies are required. You can install them with the following command:
 # Firstly, we import necessary packages and read structures from the dataset.
 
 import ase.io
+import metatomic
+import metatomic.torch
 
 import chemiscope
 
@@ -37,10 +39,11 @@ structures = ase.io.read("data/explore_c-gap-20u.xyz", ":")
 # ``featurizer`` function using :py:func:`chemiscope.metatomic_featurizer`.
 #
 # ``metatomic_featurizer`` takes an existing model as input. It can be either a
-# ``AtomisticModel`` instance or a path to a pre-trained model file (here
-# ``"model.pt"``)
+# ``metatomic.BaseModel`` instance or a path to a model file. Models exported with
+# ``metatomic.torch.AtomisticModel`` (here ``"model.pt"``) are used through
+# ``metatomic.torch.LegacyModel``.
 
-featurizer = chemiscope.metatomic_featurizer(model="model.pt")
+featurizer = chemiscope.metatomic_featurizer(metatomic.torch.LegacyModel("model.pt"))
 
 # %%
 #
@@ -78,167 +81,146 @@ chemiscope.explore(
 #
 # Having computed these moments, the model will take a PCA of their values to
 # extract the three most relevant dimensions.
-
-from typing import Dict, List, Optional  # noqa: E402
+#
+# The model is a ``metatomic.TorchModel``: a ``torch.nn.Module`` which also defines its
+# capabilities, its metadata and the pair lists it needs.
 
 import torch  # noqa: E402
-from metatensor.torch import Labels, TensorBlock, TensorMap  # noqa: E402
-from metatomic.torch import (  # noqa: E402
-    AtomisticModel,
-    ModelCapabilities,
-    ModelMetadata,
-    ModelOutput,
-    NeighborListOptions,
-    System,
-)
+from metatensor import Labels, TensorBlock, TensorMap  # noqa: E402
 
 
-class FeatureModel(torch.nn.Module):
+def _range(name, n):
+    return Labels(name, torch.arange(n, dtype=torch.int32).reshape(-1, 1))
+
+
+class FeatureModel(metatomic.TorchModel):
     def __init__(self, cutoff: float, max_k: int):
         super().__init__()
         self.cutoff = cutoff
         self.max_k = max_k
 
-        self._neighbors_options = NeighborListOptions(
+        self._pairs = metatomic.PairListOptions(
             cutoff=cutoff, full_list=True, strict=True
         )
 
-    def requested_neighbor_lists(self) -> List[NeighborListOptions]:
-        # our model requires a neighbor list, that will be computed and provided to it
+    def capabilities(self):
+        return metatomic.ModelCapabilities(
+            outputs=[
+                metatomic.Quantity(
+                    name="feature",
+                    unit="",
+                    sample_kind="atom",
+                    description="PCA of neighbor distance moments",
+                ),
+                metatomic.Quantity(
+                    name="feature/cos_sin",
+                    unit="",
+                    sample_kind="atom",
+                    description="Cosine and sin of atomic position norms",
+                ),
+            ],
+            atomic_types=[6],
+            length_unit="angstrom",
+            interaction_range=0.0,
+            supported_devices=["cpu"],
+            dtype="float64",
+        )
+
+    def metadata(self):
+        return metatomic.ModelMetadata(
+            name="Example moment model",
+            description=(
+                "A model that computes atom-centered features based on the distances "
+                "of neighboring atoms"
+            ),
+        )
+
+    def requested_pair_lists(self, requested_outputs):
+        # our model requires a pair list, that will be computed and provided to it
         # automatically.
-        return [self._neighbors_options]
+        return [self._pairs]
 
-    def forward(
-        self,
-        systems: List[System],
-        outputs: Dict[str, ModelOutput],
-        selected_atoms: Optional[Labels] = None,
-    ) -> Dict[str, TensorMap]:
-        results: Dict[str, TensorMap] = {}
+    def forward(self, systems, selected_atoms, outputs):
+        samples = Labels(
+            ["system", "atom"],
+            torch.tensor(
+                [
+                    [s, a]
+                    for s, system in enumerate(systems)
+                    for a in range(len(system))
+                ],
+                dtype=torch.int32,
+            ),
+        )
 
-        for name, output in outputs.items():
+        results = []
+        for output in outputs:
             # feature variant 1: moments + PCA
-            if name == "feature":
-                results["feature"] = self._compute_moment_features(systems, output)
+            if output.name == "feature":
+                values = self._moment_features(systems)
+                properties = _range("feature", 3)
 
             # feature variant 2: cos/sin features of positions
-            elif name == "feature/cos_sin":
-                results["feature/cos_sin"] = self._compute_cos_features(systems, output)
+            elif output.name == "feature/cos_sin":
+                values = self._cos_sin_features(systems)
+                properties = _range("cos_sin", 2)
 
             else:
-                raise ValueError(f"Unknown output '{name}' requested")
+                raise ValueError(f"Unknown output '{output.name}' requested")
+
+            # only keep the atoms we have been asked for
+            if selected_atoms is None:
+                selected = samples
+            else:
+                keep = torch.as_tensor(
+                    samples.select(selected_atoms), dtype=torch.int64
+                )
+                values = values[keep]
+                selected = Labels(samples.names, samples.values[keep])
+
+            block = TensorBlock(values, selected, [], properties)
+            results.append(TensorMap(_range("_", 1), [block]))
 
         return results
 
-    def _compute_moment_features(
-        self, systems: List[System], output: ModelOutput
-    ) -> TensorMap:
-        if output.sample_kind != "atom":
-            raise NotImplementedError(
-                "per structure features are not implemented for variant 'feature'"
+    def _moment_features(self, systems):
+        all_features = []
+        for system in systems:
+            positions = system.positions
+            # Initialize a tensor to store features for each atom
+            features = torch.zeros(
+                (len(system), self.max_k),
+                dtype=positions.dtype,
+                device=positions.device,
             )
 
-        all_features = []
-        all_samples = []
+            # get the pair list for this system
+            pairs = system.pairs(self._pairs)
+            i = pairs.samples.column("first_atom").to(torch.int64)
 
-        dtype = systems[0].positions.dtype
-        device = systems[0].positions.device
-
-        for system_i, system in enumerate(systems):
-            n_atoms = len(system.positions)
-
-            # Initialize a tensor to store features for each atom
-            features = torch.zeros((n_atoms, self.max_k), dtype=dtype, device=device)
-
-            # get the neighbor list for this system
-            neighbors = system.get_neighbor_list(self._neighbors_options)
-            i = neighbors.samples.column("first_atom")
-
-            r_ij = torch.linalg.vector_norm(neighbors.values.reshape(-1, 3), dim=1)
+            r_ij = torch.linalg.vector_norm(pairs.values.reshape(-1, 3), dim=1)
             r_ij /= self.cutoff
 
             for k in range(self.max_k):
-                features[i, k] += torch.pow(r_ij, k)
+                features[:, k].index_add_(0, i, torch.pow(r_ij, k))
 
             all_features.append(features)
 
-            # Create labels for each atom in the system
-            system_atom_labels = torch.tensor(
-                [[system_i, atom_i] for atom_i in range(n_atoms)], device=device
-            )
-            all_samples.append(system_atom_labels)
+        # Concatenate features across all systems, and take their PCA
+        features = torch.cat(all_features, dim=0)
+        _, _, V = torch.linalg.svd(features - features.mean())
+        return features @ V[:3].T
 
-        # Concatenate features and labels across all systems
-        features_tensor = torch.cat(all_features, dim=0)
-        samples_tensor = torch.cat(all_samples, dim=0)
-
-        # Take the PCA of the features
-        _, _, V = torch.linalg.svd(features_tensor - features_tensor.mean())
-        features_pca = features_tensor @ V[:3].T
-
-        # Add metadata to the output
-        block = TensorBlock(
-            values=features_pca,
-            samples=Labels(names=["system", "atom"], values=samples_tensor),
-            components=[],
-            properties=Labels(
-                names=["feature"],
-                values=torch.tensor([[0], [1], [2]], device=device),
-            ),
-        )
-        return TensorMap(
-            keys=Labels(names=["_"], values=torch.tensor([[0]], device=device)),
-            blocks=[block],
-        )
-
-    def _compute_cos_features(
-        self, systems: List[System], output: ModelOutput
-    ) -> TensorMap:
+    def _cos_sin_features(self, systems):
         all_features = []
-
-        device = systems[0].positions.device
-
         for system in systems:
             # Compute the norm of each atomic position
-            features = system.positions.norm(p=2, dim=1).unsqueeze(1).repeat(1, 2)
-
-            features[:, 0] = torch.cos(features[:, 0])
-            features[:, 1] = torch.sin(features[:, 1])
-
-            if output.sample_kind != "atom":
-                features = features.sum(dim=0, keepdim=True)
-
-            all_features.append(features)
-
-        if output.sample_kind == "atom":
-            samples_list: List[List[int]] = []
-            for s, system in enumerate(systems):
-                for a in range(len(system)):
-                    samples_list.append([s, a])
-
-            samples = Labels(
-                ["system", "atom"],
-                torch.tensor(samples_list, device=device),
-            )
-        else:
-            samples = Labels(
-                ["system"], torch.arange(len(systems), device=device).unsqueeze(1)
+            norms = system.positions.norm(p=2, dim=1)
+            all_features.append(
+                torch.stack([torch.cos(norms), torch.sin(norms)], dim=1)
             )
 
-        # Add metadata to the output
-        block = TensorBlock(
-            values=torch.cat(all_features, dim=0),
-            samples=samples.to(device),
-            components=[],
-            properties=Labels(
-                ["cos", "sin"], torch.tensor([[1, 0], [0, 1]], device=device)
-            ),
-        )
-
-        return TensorMap(
-            keys=Labels(["_"], torch.tensor([[0]], device=device)),
-            blocks=[block],
-        )
+        return torch.cat(all_features, dim=0)
 
 
 # %%
@@ -252,45 +234,10 @@ model = FeatureModel(cutoff=4.5, max_k=6)
 
 # %%
 #
-# Next, we set up the model metadata and capabilities:
+# The model's capabilities and metadata are part of the class, so the model can be
+# used directly with :py:func:`chemiscope.metatomic_featurizer`:
 
-metadata = ModelMetadata(
-    name="Example moment model",
-    description=(
-        "A model that computes atom-centered features based on the distances of "
-        "neighboring atoms"
-    ),
-)
-
-capabilities = ModelCapabilities(
-    outputs={
-        "feature": ModelOutput(
-            sample_kind="atom", description="PCA of neighbor distance moments"
-        ),
-        "feature/cos_sin": ModelOutput(
-            sample_kind="atom", description="Cosine and sin of atomic position norms"
-        ),
-    },
-    atomic_types=[6],
-    length_unit="angstrom",
-    interaction_range=0.0,
-    supported_devices=["cpu"],
-    dtype="float64",
-)
-
-mta_model = AtomisticModel(model.eval(), metadata, capabilities)
-
-# %%
-#
-# For a more detailed example of exporting a model, please check the related
-# `tutorial
-# <https://docs.metatensor.org/metatomic/latest/examples/1-export-atomistic-model.html>`_
-# in metatomic documentation.
-#
-# Once the model is fully defined, we can use it with
-# :py:func:`chemiscope.metatomic_featurizer`:
-
-featurizer = chemiscope.metatomic_featurizer(mta_model, check_consistency=True)
+featurizer = chemiscope.metatomic_featurizer(model, check_consistency=True)
 chemiscope.explore(
     structures=structures,
     featurizer=featurizer,
@@ -299,10 +246,9 @@ chemiscope.explore(
 
 # %%
 #
-# The metatomic model can also be easily exported, to be shared with collaborators for
-# use in their visualization workflows
-
-mta_model.save("model-exported.pt")
+# To share the model with collaborators for use in their visualization workflows, put
+# its definition in a Python file that creates a ``model`` variable. A path to such a
+# file can be given to :py:func:`chemiscope.metatomic_featurizer` directly.
 
 # %%
 #
@@ -317,7 +263,7 @@ mta_model.save("model-exported.pt")
 # For example, to use the ``"feature/cos_sin"`` variant:
 
 cos_sin_featurizer = chemiscope.metatomic_featurizer(
-    mta_model, variant="cos_sin", check_consistency=True
+    model, variant="cos_sin", check_consistency=True
 )
 
 chemiscope.explore(
