@@ -1,7 +1,9 @@
 import os
+import sys
 import tempfile
 import unittest
 from typing import Dict, List, Optional
+from unittest import mock
 
 import ase.build
 import numpy as np
@@ -286,6 +288,23 @@ class TestExploreCore(unittest.TestCase):
             namespace["model"], options={"scale": "3"}
         )
         np.testing.assert_allclose(featurizer(STRUCTURES, None), 3 * expected)
+
+
+class TestGetFeaturizer(unittest.TestCase):
+    def test_missing_package_is_named(self):
+        missing = {
+            "ecumetric-1.0": ["huggingface_hub"],
+            "pet-mad-1.0": ["upet", "upet.explore"],
+        }
+        for name, modules in missing.items():
+            with self.subTest(featurizer=name):
+                with (
+                    mock.patch.dict(sys.modules, dict.fromkeys(modules)),
+                    self.assertRaises(ImportError) as cm,
+                ):
+                    chemiscope.get_featurizer(name)
+
+                self.assertIn(modules[0], str(cm.exception))
 
 
 if __name__ == "__main__":

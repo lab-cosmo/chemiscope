@@ -40,8 +40,8 @@ def get_featurizer(name):
             from metatomic.torch import LegacyModel, load_atomistic_model, pick_device
         except ImportError as e:
             raise ImportError(
-                "Required package not found. Please install the dependencies with "
-                "`pip install chemiscope[explore]`."
+                f"Required package not found: {e}. Please install the "
+                "dependencies with `pip install chemiscope[explore]`."
             ) from e
 
         path = hf_hub_download(
@@ -61,8 +61,8 @@ def get_featurizer(name):
             from upet.explore import PETMADFeaturizer
         except ImportError as e:
             raise ImportError(
-                "Required package not found. Please install the dependencies with "
-                "`pip install chemiscope[explore]`."
+                f"Required package not found: {e}. Please install the "
+                "dependencies with `pip install chemiscope[explore]`."
             ) from e
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
