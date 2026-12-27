@@ -91,13 +91,62 @@ class TestExtractProperties(unittest.TestCase):
     def test_properties(self):
         u = create_test_universe()
         properties = chemiscope.extract_properties(u.atoms)
-        self.assertTrue(np.allclose(properties["velocities"]["values"], VELOCITIES))
-        self.assertTrue(np.allclose(properties["forces"]["values"], FORCES))
+        self.assertTrue(
+            np.allclose(properties["velocities"]["values"], VELOCITIES.reshape(-1, 3))
+        )
+        self.assertTrue(
+            np.allclose(properties["forces"]["values"], FORCES.reshape(-1, 3))
+        )
 
     def test_missing_properties(self):
         u = create_test_universe(has_forces=False)
         properties = chemiscope.extract_properties(u.atoms)
         self.assertFalse("forces" in properties)
+
+    def test_properties_in_input(self):
+        # the extracted properties can be used directly in `create_input`
+        u = create_test_universe()
+        data = chemiscope.create_input(
+            u.atoms,
+            properties=chemiscope.extract_properties(u.atoms),
+            environments=chemiscope.all_atomic_environments(u.atoms),
+        )
+        self.assertEqual(len(data["environments"]), 6)
+        values = data["properties"]["velocities[3]"]["values"]
+        self.assertTrue(np.allclose(values, VELOCITIES[:, :, 2].flatten()))
+
+    def test_current_frame(self):
+        # the position in the trajectory does not matter
+        u = create_test_universe()
+        u.trajectory[1]
+        properties = chemiscope.extract_properties(u.atoms)
+        self.assertTrue(
+            np.allclose(properties["forces"]["values"], FORCES.reshape(-1, 3))
+        )
+
+    def test_environments(self):
+        u = create_test_universe()
+        environments = [(0, 2, 3.5), (1, 0, 3.5)]
+        properties = chemiscope.extract_properties(u.atoms, environments=environments)
+        expected = [VELOCITIES[0, 2], VELOCITIES[1, 0]]
+        self.assertTrue(np.allclose(properties["velocities"]["values"], expected))
+
+    def test_atom_selection(self):
+        # environments are numbered inside the group, not in the universe
+        ag = create_test_universe().atoms[1:]
+        environments = chemiscope.all_atomic_environments(ag, cutoff=2.0)
+        self.assertEqual(
+            environments, [(0, 0, 2.0), (0, 1, 2.0), (1, 0, 2.0), (1, 1, 2.0)]
+        )
+
+        properties = chemiscope.extract_properties(ag, environments=environments)
+        expected = VELOCITIES[:, 1:].reshape(-1, 3)
+        self.assertTrue(np.allclose(properties["velocities"]["values"], expected))
+
+        data = chemiscope.create_input(
+            ag, properties=properties, environments=environments
+        )
+        self.assertEqual(len(data["environments"]), 4)
 
 
 if __name__ == "__main__":

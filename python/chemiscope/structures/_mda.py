@@ -84,22 +84,18 @@ def _mda_to_json(ag):
 
 def _mda_get_atom_properties(ag) -> dict:
     POSSIBLE_PROPERTIES = ["velocities", "forces"]
-    all_properties = {}
-    extra = set()
-    for property in POSSIBLE_PROPERTIES:
-        try:
-            all_properties[property] = []
-            all_properties[property].append([getattr(ag, property)])
-        except mda.exceptions.NoDataError:
-            del all_properties[property]
+    # one array for each structure, with one row for each atom of the group
+    all_properties = {property: [] for property in POSSIBLE_PROPERTIES}
+    missing = {property: 0 for property in POSSIBLE_PROPERTIES}
+    for _ in ag.universe.trajectory:
+        for property in POSSIBLE_PROPERTIES:
+            try:
+                all_properties[property].append(getattr(ag, property))
+            except mda.exceptions.NoDataError:
+                missing[property] += 1
 
-    if len(ag.universe.trajectory) > 1:
-        for _ in ag.universe.trajectory[1:]:
-            for property in all_properties:
-                try:
-                    all_properties[property].append([getattr(ag, property)])
-                except mda.exceptions.NoDataError:
-                    extra.add(property)
+    extra = [p for p, n in missing.items() if n > 0 and len(all_properties[p]) > 0]
+    all_properties = {p: v for p, v in all_properties.items() if missing[p] == 0}
 
     if len(extra) != 0:
         warnings.warn(
@@ -140,7 +136,7 @@ def _mda_extract_properties(ag, only=None, environments=None):
     properties = {}
 
     if environments is not None:
-        atoms_mask = [[False] * len(f) for f in ag.universe.trajectory]
+        atoms_mask = [[False] * len(ag) for _ in ag.universe.trajectory]
         for structure, center, _ in environments:
             atoms_mask[structure][center] = True
 
@@ -166,7 +162,7 @@ def _mda_extract_properties(ag, only=None, environments=None):
 def _mda_all_atomic_environments(ag, cutoff):
     "Extract all atomic environments out of a set of MDAnalysis AtomGroup objects"
     environments = []
-    for structure_i, structure in enumerate(ag.universe.trajectory):
-        for atom_i in range(len(structure)):
+    for structure_i, _ in enumerate(ag.universe.trajectory):
+        for atom_i in range(len(ag)):
             environments.append((structure_i, atom_i, cutoff))
     return environments
